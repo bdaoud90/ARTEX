@@ -311,3 +311,30 @@ func TestRunDetachedIntentTextOnlyCompletionIsDone(t *testing.T) {
 		t.Fatalf("text-only chat completion state = %q, want done", node.State)
 	}
 }
+
+// A refused run is blocked, not exhausted or done, also when it answers a chat message.
+func TestRunIntentProviderRefusalIsBlocked(t *testing.T) {
+	g := newGateServer(t)
+	for _, message := range []string{"", "Please continue."} {
+		task := g.newTask(t, db.TaskCreateOptions{})
+		intentID, err := task.Store.AddIntent(map[string]any{"summary": "test refused run"}, 1, nil, "planner")
+		if err != nil {
+			t.Fatal(err)
+		}
+		intent, token, claimedAt := g.s.engine.claimNext(task, "work#1")
+		if intent == nil {
+			t.Fatal("no intent claimed")
+		}
+		prov := llmrec.Wrap(stopReasonProvider{stop: "refusal"}, nil, "model", "profile", "", "", func() bool { return false })
+		worker := agent.NewWorker(prov, "test-model", g.m.dir, nil, 0, 8)
+		g.s.engine.runIntent(context.Background(), task, "work#1", worker, intent, token, claimedAt, "request", message)
+
+		node, err := task.Store.GetNode(intentID)
+		if err != nil || node == nil {
+			t.Fatalf("GetNode: %v, %v", node, err)
+		}
+		if node.State != "blocked" || node.BlockedReason != db.IntentBlockedProviderRefusal {
+			t.Fatalf("message %q: state=%q reason=%q, want blocked by the provider refusal", message, node.State, node.BlockedReason)
+		}
+	}
+}

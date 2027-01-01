@@ -11,6 +11,11 @@ import (
 
 const IntentBlockedLLMQuota = "llm_quota_exhausted"
 
+// IntentBlockedProviderRefusal marks an intent whose run ended because the model
+// provider declined the request. It says nothing about the approach, and it is not
+// reopened automatically: the same request is expected to be declined again.
+const IntentBlockedProviderRefusal = "provider_refusal"
+
 // TaskLLMProfile is one ordered entry in a task's explicit failover chain.
 type TaskLLMProfile struct {
 	ProfileID   int64      `json:"profile_id"`

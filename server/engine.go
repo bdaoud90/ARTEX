@@ -2713,6 +2713,11 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 		if isTaskLLMChainExhausted(err) {
 			stop = db.StopNoModel
 		}
+	case reason == agent.ReasonProviderRefusal:
+		// Also when the run wrote something back or answered a chat message: the
+		// provider cut the work off, so it is neither done nor a failed approach.
+		state, stop = "blocked", db.StopRefused
+		log.Printf("[worker %s] intent %d: the provider declined the request (blocked), wrote back %s", name, intent.ID, wrote)
 	case reason == harness.ReasonMaxTurns:
 		state, stop = "exhausted", "the turn limit of the run was reached"
 		log.Printf("[worker %s] intent %d hit the turn cap (exhausted), wrote back %s", name, intent.ID, wrote)
@@ -2726,6 +2731,8 @@ func (e *Engine) runIntent(ctx context.Context, t *Task, name string, worker *ag
 	var stateErr error
 	if state == "blocked" && isTaskLLMChainExhausted(err) {
 		stateErr = t.Store.SettleIntentClaimBlocked(intent.ID, token, db.IntentBlockedLLMQuota)
+	} else if reason == agent.ReasonProviderRefusal && err == nil {
+		stateErr = t.Store.SettleIntentClaimBlocked(intent.ID, token, db.IntentBlockedProviderRefusal)
 	} else {
 		e.recordPuct(t, name, intent, token, state)
 		stateErr = t.Store.SettleIntentClaim(intent.ID, token, state)

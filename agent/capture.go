@@ -232,12 +232,18 @@ func captureRunSession(ctx context.Context, s *agentcore.Session, input string, 
 				}
 				flush() // flush any trailing thinking / non-final text
 				sum, detail := ev.Terminal.Text, ev.Terminal.Text
-				if sum == "" || ev.Terminal.Reason == harness.ReasonAbortedTools || ev.Terminal.Reason == harness.ReasonAbortedStreaming {
+				// A refused reply can hold text from before the provider stopped it. That
+				// text is incomplete and must not stand as the result of the run.
+				refused := refusedRun(ctx, ev.Terminal)
+				if refused {
+					reason = ReasonProviderRefusal
+				}
+				if sum == "" || refused || ev.Terminal.Reason == harness.ReasonAbortedTools || ev.Terminal.Reason == harness.ReasonAbortedStreaming {
 					sum, detail = terminalText(ctx, ev.Terminal, lastTool)
 				}
 				u := ev.Terminal.Usage // cumulative token usage for this session
 				code, _, _, hasAbort := AbortReason(ctx)
-				isErr := ev.Terminal.Err != nil && !(hasAbort && code == "operator_handoff")
+				isErr := refused || ev.Terminal.Err != nil && !(hasAbort && code == "operator_handoff")
 				rec(db.Activity{Kind: "result", IsError: isErr,
 					Summary: firstLine(sum, 400), Detail: detail,
 					InputTokens: &u.InputTokens, OutputTokens: &u.OutputTokens,

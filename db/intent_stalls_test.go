@@ -64,6 +64,7 @@ func TestStalledIntents(t *testing.T) {
 		{name: "stopped is skipped, not a reset", rows: []row{dead, {state: "stopped"}, dead}, want: 2},
 		{name: "a stopped intent with a verified fact is skipped too", rows: []row{dead, {state: "stopped", yields: verified.yields}, dead}, want: 2},
 		{name: "quota is skipped, not a reset", rows: []row{dead, {state: "quota"}, dead}, want: 2},
+		{name: "a provider refusal is skipped, not a reset", rows: []row{dead, {state: "refused"}, dead}, want: 2},
 		{name: "cut off at the end of the task, not a reset", rows: []row{dead, {state: "exhausted", yields: []yield{cutOff}}, dead}, want: 2},
 		{name: "cut off with a verified fact ends the streak", rows: []row{dead,
 			{state: "exhausted", yields: []yield{cutOff, verified.yields[0]}}}, want: 0},
@@ -84,6 +85,8 @@ func TestStalledIntents(t *testing.T) {
 			{KindFact, "confirmed", checkpoint(StopByPlanner + "; continue it only if its direction is still worth it")}}, want: 1},
 		{name: "reopened after a quota stop", rows: []row{dead},
 			current: []yield{{KindFact, "confirmed", checkpoint(StopNoModel)}}, want: 1},
+		{name: "reopened after a provider refusal", rows: []row{dead},
+			current: []yield{{KindFact, "confirmed", checkpoint(StopRefused)}}, want: 1},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			expID, err := d.CreateExploration("stalled intents", "stalled intents")
@@ -107,12 +110,12 @@ func TestStalledIntents(t *testing.T) {
 						t.Fatal(err)
 					}
 				}
-				if state == "quota" {
+				if reason := map[string]string{"quota": IntentBlockedLLMQuota, "refused": IntentBlockedProviderRefusal}[state]; reason != "" {
 					token, err := s.ClaimIntentToken(id, "w")
 					if err != nil {
 						t.Fatal(err)
 					}
-					err = s.SettleIntentClaimBlocked(id, token, IntentBlockedLLMQuota)
+					err = s.SettleIntentClaimBlocked(id, token, reason)
 					if err != nil {
 						t.Fatal(err)
 					}

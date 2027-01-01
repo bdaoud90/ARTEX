@@ -45,7 +45,7 @@ var reasonHint = map[harness.TerminalReason]string{
 }
 
 // refusalHint explains a turn the provider declined (see IsRefusalStop).
-const refusalHint = "the provider's safety system declined this request, so the model produced no output; the intent was not completed, and resending the same request unchanged is expected to be refused again. With LLM Recording on, the raw response carries the provider's stop details"
+const refusalHint = "the provider's safety system declined this request, so the work of this run was not completed; resending the same request unchanged is expected to be refused again"
 
 // terminalText renders a terminal event with no final text into a compact summary
 // and a Markdown detail block.
@@ -60,7 +60,8 @@ func terminalText(ctx context.Context, term *harness.Terminal, tr *runTrace) (st
 	// A provider refusal has no text and no tool calls, so the harness ends it as
 	// ReasonCompleted. Only the recorded stop reason tells the two apart.
 	stop := LastStopReason(ctx)
-	refused := reason == harness.ReasonCompleted && IsRefusalStop(stop)
+	refused := refusedRun(ctx, term)
+	details := lastStopDetails(ctx)
 
 	var sum string
 	if aborted {
@@ -83,7 +84,11 @@ func terminalText(ctx context.Context, term *harness.Terminal, tr *runTrace) (st
 	} else if reason == harness.ReasonMaxTurns || reason == harness.ReasonTimeout {
 		sum = "(run budget cap reached (" + string(reason) + "); wrap-up wrote back facts" + progressSuffix(term, tr) + "; no text summary this run)"
 	} else if refused {
-		sum = "(no text summary; provider refusal (stop_reason " + stop + "): " + firstLine(refusalHint, 80) + ")"
+		label := "stop_reason " + stop
+		if details.Category != "" {
+			label += ", category " + details.Category
+		}
+		sum = "(provider refusal (" + label + "): the provider's safety system declined this request; the work was not completed)"
 	} else {
 		hint := terminalReasonHint(reason)
 		sum = "(no text summary; terminal state " + terminalReasonLabel(reason) + ": " + firstLine(hint, 80) + ")"
@@ -95,6 +100,12 @@ func terminalText(ctx context.Context, term *harness.Terminal, tr *runTrace) (st
 	displayReason := terminalReasonLabel(reason)
 	if refused {
 		fmt.Fprintf(&b, "- **Terminal state**: `%s`, but the last model call ended with stop_reason `%s` - %s\n", displayReason, stop, refusalHint)
+		if details.Category != "" {
+			fmt.Fprintf(&b, "- **Refusal category** (from the provider): `%s`\n", details.Category)
+		}
+		if details.Explanation != "" {
+			fmt.Fprintf(&b, "- **Provider's explanation**: %s\n", details.Explanation)
+		}
 	} else {
 		fmt.Fprintf(&b, "- **Terminal state**: `%s` - %s\n", displayReason, terminalReasonHint(reason))
 	}
@@ -111,6 +122,11 @@ func terminalText(ctx context.Context, term *harness.Terminal, tr *runTrace) (st
 	}
 	if aborted && strings.TrimSpace(term.Text) != "" {
 		b.WriteString("- **Partial output generated before cancellation**:\n\n")
+		b.WriteString(term.Text)
+		b.WriteString("\n\n")
+	}
+	if refused && strings.TrimSpace(term.Text) != "" {
+		b.WriteString("- **Incomplete output from before the refusal**:\n\n")
 		b.WriteString(term.Text)
 		b.WriteString("\n\n")
 	}

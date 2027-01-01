@@ -20,7 +20,7 @@ const endedIntents = `WITH ended AS (
     ORDER BY n.id DESC LIMIT 1
   ), false) AS cut FROM exploration_nodes i
   WHERE exploration_id=$1 AND kind='intent'
-    AND state IN ('done','exhausted','blocked') AND COALESCE(blocked_reason,'')<>$3
+    AND state IN ('done','exhausted','blocked') AND COALESCE(blocked_reason,'') NOT IN ($3,'` + IntentBlockedProviderRefusal + `')
   UNION ALL
   SELECT $2::bigint, max(n.created_at), false FROM exploration_edges e
   JOIN exploration_nodes n ON n.id=e.dst_id
@@ -28,6 +28,7 @@ const endedIntents = `WITH ended AS (
     AND n.payload->>'subtype'=$4
     AND n.payload->>'checkpoint' NOT LIKE 'Stopped: ` + StopByPlanner + `%'
     AND n.payload->>'checkpoint' NOT LIKE 'Stopped: ` + StopNoModel + `%'
+    AND n.payload->>'checkpoint' NOT LIKE 'Stopped: ` + StopRefused + `%'
     AND n.payload->>'checkpoint' NOT LIKE 'Stopped: ` + StopTaskEnding + `%'
   HAVING count(*)>0
 ), scored AS (
@@ -41,7 +42,7 @@ const endedIntents = `WITH ended AS (
 
 // StalledIntents counts the finished intents (done, exhausted, blocked) since the last
 // one that made progress (intentGain), newest first. An intent that was stopped by the
-// planner or the operator, blocked because no model had quota left, or cut off because
+// planner or the operator, blocked because no model had quota left or the provider declined the request, or cut off because
 // the task was ending says nothing about the approach and does not count.
 //
 // current is the intent about to run, which is not finished. When it was reopened, its
