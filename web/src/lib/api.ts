@@ -42,6 +42,7 @@ import type {
   ChatBridgeIdentity,
   CommandRecord,
   Company,
+  CompanyEngagements,
   CompanyScopeMutation,
   CompanyScopeRule,
   Conversation,
@@ -54,6 +55,8 @@ import type {
   DeleteTaskOptions,
   DeleteTaskResult,
   Edge,
+  EngagementExclusionInput,
+  EngagementInput,
   EvidenceBodyPreview,
   ExplorationNodePage,
   ExplorationNodeQuery,
@@ -879,6 +882,14 @@ export const api = {
       method: "DELETE",
       body: JSON.stringify({ delete_assets: deleteAssets }),
     }),
+
+  // ---- engagement records ----
+  companyEngagements: (companyId: number) => get<CompanyEngagements>(`/companies/${companyId}/engagements`),
+  createEngagement: (companyId: number, input: EngagementInput) =>
+    post<{ id: number }>(`/companies/${companyId}/engagements`, input),
+  addEngagementExclusion: (id: number, input: EngagementExclusionInput) =>
+    post<{ ok: boolean }>(`/engagements/${id}/exclusions`, input),
+  revokeEngagement: (id: number, reason: string) => post<{ ok: boolean }>(`/engagements/${id}/revoke`, { reason }),
 
   // ---- exploration (per task) ----
   frontier: (task?: string) => get<TaskNode[]>(`/exploration/frontier${tq(task)}`).then(arr),

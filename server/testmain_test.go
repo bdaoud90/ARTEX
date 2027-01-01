@@ -40,6 +40,8 @@ func TestMain(m *testing.M) {
 	// contending on shared tables and the advisory lock below stops
 	// serializing go test ./... across packages.
 	db.SuffixTestDatabase("server")
+	// Engagement records are on by default. Only their own tests turn them on.
+	os.Setenv("ARTEX_REQUIRE_ENGAGEMENT", "off")
 	// Fixed test key via env: NewManager's InitSecrets then writes no key file.
 	// Not in the sealed-environment helper process (envseal_linux_test.go): it must see
 	// the empty ARTEX_SECRET_KEY the parent test set.

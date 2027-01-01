@@ -75,7 +75,13 @@ func (s *AssetStore) TaskInterceptRulesSplitContext(ctx context.Context, taskID 
 			block = append(block, r)
 		}
 	}
-	return block, allow, nil
+	// Every enforcement path reads its block rules here, so the exclusions of
+	// the client's engagement record apply to all of them.
+	excluded, err := s.db.taskEngagementExclusions(ctx, taskID)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(block, excluded...), allow, nil
 }
 
 func normalizeRuleAction(action string) string {

@@ -77,6 +77,9 @@ func (c *fakeScopeConn) QueryContext(_ context.Context, query string, args []dri
 		// This fixture has network approvals only. EXISTS always returns one row.
 		return &fakeScopeRows{cols: []string{"exists"}, data: [][]driver.Value{{false}}}, nil
 	}
+	if strings.Contains(query, "engagement_task_companies") {
+		return &fakeScopeRows{}, nil // no engagement record, so no exclusions
+	}
 	if strings.Contains(query, "FROM task_scope ") {
 		var tid int64
 		if len(args) > 0 {

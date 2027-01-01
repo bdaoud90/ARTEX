@@ -10,6 +10,7 @@ import type {
   Asset,
   Audit,
   Company,
+  CompanyEngagements,
   Conversation,
   ConvTokenSummary,
   DailyTokenBucket,
@@ -270,6 +271,54 @@ export const companies: Company[] = [
     ],
   },
 ];
+
+export const companyEngagements: CompanyEngagements = {
+  required: true,
+  authorized: true,
+  reason: "",
+  records: [
+    {
+      id: 1,
+      company_id: 1,
+      reference: "DEMO-01",
+      basis: "signed_document",
+      signatory_name: "Sample Signatory",
+      signatory_title: "Head of IT",
+      document_name: "authorization-sample.pdf",
+      document_sha256: "0f".repeat(32),
+      signed_on: "2026-11-02",
+      valid_from: "2026-11-09",
+      valid_until: "2026-12-18",
+      timezone: "America/Chicago",
+      window_days: 0b0111110,
+      window_start: 1080,
+      window_end: 120,
+      created_by: "ARTEX",
+      created_at: "2026-11-03T15:00:00Z",
+      closed_by: "",
+      closed_reason: "",
+      exclusions: [{ id: 1, kind: "domain_suffix", pattern: "pay.acme.com" }],
+    },
+  ],
+  events: [
+    {
+      id: 2,
+      at: "2026-11-14T02:00:00Z",
+      task_id: 1,
+      event: "task_stopped",
+      actor: "system",
+      detail:
+        "paused: Acme Corp (DEMO-01): outside the testing window (Mon, Tue, Wed, Thu, Fri 18:00-02:00 America/Chicago); it is Sat 02:00 there now",
+    },
+    {
+      id: 1,
+      at: "2026-11-03T15:00:00Z",
+      event: "created",
+      actor: "ARTEX",
+      detail: "DEMO-01, authorized by Sample Signatory, 2026-11-09 to 2026-12-18, 1 exclusion(s)",
+    },
+  ],
+};
 
 export const assets: Asset[] = [
   {

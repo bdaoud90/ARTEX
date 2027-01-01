@@ -69,10 +69,12 @@ type Server struct {
 
 	scrubSecrets bool // drop ARTEX_PG_DSN and the API keys from the environment once read (binary only)
 
-	execPriv      ExecPrivilege // identity agent processes run under; zero keeps the server's own
-	isolation     IsolationStatus
-	sandboxMode   string
-	sandboxClient SandboxClient // result of the startup isolation self-test (isolation.go); zero when not run
+	execPriv    ExecPrivilege // identity agent processes run under; zero keeps the server's own
+	isolation   IsolationStatus
+	sandboxMode string
+	// Queued tasks whose wait on their engagement record was already reported.
+	engagementHeld sync.Map
+	sandboxClient  SandboxClient // result of the startup isolation self-test (isolation.go); zero when not run
 
 	chatBridges *chatBridgeRunner // inbound chat bridges (issue #5); nil without PostgreSQL
 
@@ -427,7 +429,11 @@ func New(ctx context.Context, m *Manager, skillDir string, dataDir string, keyDi
 		}
 		go s.evidenceStore().RunGC(s.ctx)
 		go s.runTrafficRetention(s.ctx)
-		s.seedPythonInterpreter()     // custom script tool: detect the python interpreter at boot and store it (only when empty)
+		s.seedPythonInterpreter() // custom script tool: detect the python interpreter at boot and store it (only when empty)
+		if !engagementRequired() {
+			log.Printf("[engagement] WARNING: ARTEX_REQUIRE_ENGAGEMENT=off, tasks run without an authorization on file")
+		}
+		go s.runEngagementMonitor()
 		go newScheduler(s).Run(s.ctx) // P3 trigger scheduling (scheduled/finding/goal events), custom agents only
 		// Vulnerability IM push delivery engine. Sits beside the Scheduler but independent: push latency demands (3s)
 		// differ from the triggers' business cadence, and neither's failures drag the other down — a stuck push must not affect agent triggers.
@@ -593,6 +599,7 @@ func (s *Server) restoreTaskRuntimes() {
 	// only the active UI task left other non-queued tasks counted as concurrency
 	// occupants without live loops, which could permanently block the persistent
 	// FIFO. Paused loops remain idle; queued tasks are admitted below as slots allow.
+	s.enforceEngagements(true)
 	toRestore := slices.DeleteFunc(m.List(), func(t *Task) bool { return t.lifecycleSnapshot().stopped() })
 	sort.SliceStable(toRestore, func(i, j int) bool {
 		a, b := toRestore[i], toRestore[j]
@@ -1374,6 +1381,10 @@ func (s *Server) apiRoutes() *apiMux {
 	s.handle(mux, "GET /api/companies/{id}", perm.Authenticated, s.getCompany)
 	s.handle(mux, "DELETE /api/companies/{id}", perm.Authenticated, s.deleteCompany)
 	s.handle(mux, "POST /api/companies/{id}/scope", perm.Authenticated, s.addCompanyScope)
+	s.handle(mux, "GET /api/companies/{id}/engagements", perm.Authenticated, s.companyEngagements)
+	s.handle(mux, "POST /api/companies/{id}/engagements", perm.Authenticated, s.createEngagement)
+	s.handle(mux, "POST /api/engagements/{id}/exclusions", perm.Authenticated, s.addEngagementExclusion)
+	s.handle(mux, "POST /api/engagements/{id}/revoke", perm.Authenticated, s.revokeEngagement)
 	s.handle(mux, "POST /api/companies/reattribute", perm.Authenticated, s.reattribute)
 
 	s.handle(mux, "GET /api/exploration/frontier", perm.Authenticated, s.frontier)
@@ -1886,6 +1897,12 @@ func (s *Server) control(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, 400, "action must be pause|resume|resume_planning")
 		return
 	}
+	if req.Action == "resume" {
+		if err := guardTaskEngagement(r.Context(), s.m.pg, t.ID, "resume", s.approver(r)); err != nil {
+			writeErr(w, 409, err.Error())
+			return
+		}
+	}
 	result, err := s.applyTaskControl(t, req.Action)
 	if err != nil {
 		writeErr(w, 409, err.Error())
@@ -1988,7 +2005,7 @@ func (s *Server) rerunIntent(w http.ResponseWriter, r *http.Request) {
 		if rollbackErr := restoreRerunIntent(t, before); rollbackErr != nil {
 			err = fmt.Errorf("%w; restore intent %d after admission failure: %v", err, iid, rollbackErr)
 		}
-		writeErr(w, 500, err.Error())
+		writeErr(w, engagementErrStatus(err, 500), err.Error())
 		return
 	}
 	log.Printf("[task] #%s intent #%d reopened (rerun)", t.ID, iid)
@@ -2042,7 +2059,7 @@ func (s *Server) rerunBlocked(w http.ResponseWriter, r *http.Request) {
 			if len(rollbackErrors) > 0 {
 				err = fmt.Errorf("%w; restore blocked intents after admission failure: %s", err, strings.Join(rollbackErrors, "; "))
 			}
-			writeErr(w, 500, err.Error())
+			writeErr(w, engagementErrStatus(err, 500), err.Error())
 			return
 		}
 		log.Printf("[task] #%s batch-reopened %d blocked intents", t.ID, n)
@@ -2618,6 +2635,10 @@ func (s *Server) createTask(w http.ResponseWriter, r *http.Request) {
 		if rewritten := s.promoteTaskUploads(taskID, t.Description); rewritten != t.Description {
 			t.Description = rewritten
 		}
+	}
+	if err := s.guardNewTaskEngagement(ctx, req.CompanyIDs, 0, s.approver(r)); err != nil {
+		writeErr(w, engagementErrStatus(err, 500), err.Error())
+		return
 	}
 	t, err := s.m.createTaskWithContext(ctx, req.Description, req.Goal, db.TaskCreateOptions{
 		Name: strings.TrimSpace(req.Name), CategoryID: req.CategoryID,

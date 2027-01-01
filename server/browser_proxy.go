@@ -30,7 +30,7 @@ var browserLookupNetIP = func(ctx context.Context, host string) ([]netip.Addr, e
 // browserTaskSandboxInfo loads a task's sandbox scope and deny rules. It is a
 // variable so tests can exercise sandbox-required browser proxy policy without
 // requiring PostgreSQL.
-var browserTaskSandboxInfo = taskSandboxRunInfoCheckedContext
+var browserTaskSandboxInfo = authorizedTaskSandboxRunInfo
 
 // browserResolveAllowedTarget resolves host once and refuses any answer that is
 // loopback, unspecified, link-local, multicast, metadata or otherwise local.
