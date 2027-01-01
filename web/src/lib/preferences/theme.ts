@@ -38,6 +38,14 @@ export const THEME_PRESET_OPTIONS = [
     },
   },
   {
+    label: "OleaObscura",
+    value: "oleaobscura",
+    primary: {
+      light: "#14171a",
+      dark: "#e7e9e7",
+    },
+  },
+  {
     label: "Soft Pop",
     value: "soft-pop",
     primary: {

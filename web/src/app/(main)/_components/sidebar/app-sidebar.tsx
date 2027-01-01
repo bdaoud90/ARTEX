@@ -7,6 +7,8 @@ import { usePathname, useSearchParams } from "next/navigation";
 
 import { useShallow } from "zustand/react/shallow";
 
+import { BRAND } from "@/brand/brand";
+import { LegalNotice } from "@/brand/legal-notice";
 import {
   Sidebar,
   SidebarContent,
@@ -65,8 +67,8 @@ function AppSidebarInner(props: React.ComponentProps<typeof Sidebar>) {
               <Link prefetch={false} href="/function/tasks">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <picture className="contents">
-                  <source srcSet="/logo.webp" type="image/webp" />
-                  <img src="/logo.png" alt="ARTEX" width={40} height={40} className="shrink-0" />
+                  <source srcSet={BRAND.mark.webp} type="image/webp" />
+                  <img src={BRAND.mark.png} alt="" width={32} height={32} className="shrink-0" />
                 </picture>
                 <span className="font-semibold text-base">{APP_CONFIG.name}</span>
               </Link>
@@ -81,6 +83,7 @@ function AppSidebarInner(props: React.ComponentProps<typeof Sidebar>) {
         {/* <NavSecondary items={data.navSecondary} className="mt-auto" /> */}
       </SidebarContent>
       <SidebarFooter>
+        <LegalNotice className="px-2 group-data-[collapsible=icon]:hidden" />
         <NavUser user={currentUser} />
       </SidebarFooter>
     </Sidebar>

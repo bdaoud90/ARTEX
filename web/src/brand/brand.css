@@ -1,0 +1,6 @@
+html[data-font="manrope"] body {
+  --font-sans: var(--font-manrope);
+}
+html[data-font="plexMono"] body {
+  --font-sans: var(--font-plex-mono);
+}

@@ -1,0 +1,84 @@
+/*
+label: OleaObscura
+value: oleaobscura
+*/
+
+/* Values come from the OleaObscura design system tokens. --primary stays neutral
+   because the console also uses it for badges such as "Allowed"; signal red is
+   --brand-action, for the one main action of a page, and the focus ring. */
+
+:root[data-theme-preset="oleaobscura"] {
+  --radius: 0.25rem;
+  --font-mono: var(--font-plex-mono);
+  --background: #f5f6f4;
+  --foreground: #14171a;
+  --card: #ffffff;
+  --card-foreground: var(--foreground);
+  --popover: #ffffff;
+  --popover-foreground: var(--foreground);
+  --primary: #14171a;
+  --primary-foreground: #f5f6f4;
+  --secondary: #eceeeb;
+  --secondary-foreground: var(--foreground);
+  --muted: #eceeeb;
+  --muted-foreground: #5d666e;
+  --accent: #eceeeb;
+  --accent-foreground: var(--foreground);
+  --destructive: #b42318;
+  --border: rgb(20 23 26 / 14%);
+  --input: #d9dcdf;
+  --ring: #b81921;
+  --chart-1: #454c53;
+  --chart-2: #1d6a9e;
+  --chart-3: #1f7a4d;
+  --chart-4: #7a5b00;
+  --chart-5: #a8470f;
+  --sidebar: #ffffff;
+  --sidebar-foreground: #454c53;
+  --sidebar-primary: #b81921;
+  --sidebar-primary-foreground: #f5f6f4;
+  --sidebar-accent: #eceeeb;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --brand-action: #b81921;
+  --brand-action-foreground: #f5f6f4;
+}
+
+.dark:root[data-theme-preset="oleaobscura"] {
+  --radius: 0.25rem;
+  --font-mono: var(--font-plex-mono);
+  --background: #090a0c;
+  --foreground: #e7e9e7;
+  --card: #121417;
+  --card-foreground: var(--foreground);
+  --popover: #16191d;
+  --popover-foreground: var(--foreground);
+  --primary: #e7e9e7;
+  --primary-foreground: #090a0c;
+  --secondary: #16191d;
+  --secondary-foreground: var(--foreground);
+  --muted: #16191d;
+  --muted-foreground: #7b858e;
+  --accent: #2b3036;
+  --accent-foreground: var(--foreground);
+  --destructive: #ff4d4d;
+  --border: rgb(255 255 255 / 8%);
+  --input: #2b3036;
+  --ring: #ff2929;
+  --chart-1: #b7bdc2;
+  --chart-2: #64a8d8;
+  --chart-3: #4db27c;
+  --chart-4: #d6a938;
+  --chart-5: #f17232;
+  --sidebar: #070809;
+  --sidebar-foreground: #b7bdc2;
+  --sidebar-primary: #ff2929;
+  --sidebar-primary-foreground: #070809;
+  --sidebar-accent: #2b3036;
+  --sidebar-accent-foreground: var(--foreground);
+  --sidebar-border: var(--border);
+  --sidebar-ring: var(--ring);
+  --brand-action: #ff2929;
+  --brand-action-foreground: #070809;
+}

@@ -72,8 +72,21 @@ const jetBrainsMono = localFont({
   src: "../../../node_modules/geist/dist/fonts/geist-mono/GeistMono-Variable.woff2",
   variable: "--font-jetbrains-mono",
 });
+const manrope = localFont({
+  src: "../../brand/fonts/manrope-latin-wght-normal.woff2",
+  variable: "--font-manrope",
+});
+const plexMono = localFont({
+  src: [
+    { path: "../../brand/fonts/ibm-plex-mono-latin-400-normal.woff2", weight: "400" },
+    { path: "../../brand/fonts/ibm-plex-mono-latin-500-normal.woff2", weight: "500" },
+  ],
+  variable: "--font-plex-mono",
+});
 
 export const fontRegistry = {
+  manrope: { label: "Manrope", font: manrope },
+  plexMono: { label: "IBM Plex Mono", font: plexMono },
   geist: { label: "Geist", font: geist },
   inter: { label: "Inter", font: inter },
   notoSans: { label: "Noto Sans", font: notoSans },
