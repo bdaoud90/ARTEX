@@ -225,6 +225,13 @@ func (s *CompanyStore) DeleteCompanyWithAssets(id int64, deleteAssets bool) (ass
 	if err := lockCompanyScopeMutation(tx); err != nil {
 		return 0, err
 	}
+	var hasRecord bool
+	if err := tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM engagements WHERE company_id=$1)`, id).Scan(&hasRecord); err != nil {
+		return 0, err
+	}
+	if hasRecord {
+		return 0, ErrCompanyHasRecord
+	}
 	if deleteAssets {
 		res, err := tx.Exec(`DELETE FROM assets WHERE company_id = $1`, id)
 		if err != nil {

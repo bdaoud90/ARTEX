@@ -479,6 +479,46 @@ export interface Company {
   scope?: ScopeRow[];
 }
 
+// Engagement record of a company, see server/engagements.go
+export interface EngagementExclusionInput {
+  kind: string; // exact_domain | domain_suffix | exact_ip | cidr
+  pattern: string;
+  note?: string;
+}
+export interface EngagementInput {
+  reference: string;
+  basis: "signed_document" | "owned_system";
+  signatory_name: string;
+  signatory_title: string;
+  document_name: string;
+  document_sha256: string;
+  signed_on: string;
+  valid_from: string;
+  valid_until: string;
+  timezone: string;
+  window_days: number; // bit 0 = Sunday
+  window_start?: number; // minutes after midnight; absent = all day
+  window_end?: number;
+  exclusions: EngagementExclusionInput[];
+}
+export interface Engagement extends Omit<EngagementInput, "exclusions"> {
+  id: number;
+  company_id: number;
+  created_by: string;
+  created_at: string;
+  closed_at?: string;
+  closed_by: string;
+  closed_reason: string;
+  exclusions: (EngagementExclusionInput & { id: number })[];
+}
+export interface CompanyEngagements {
+  required: boolean;
+  authorized: boolean;
+  reason: string;
+  records: Engagement[];
+  events: { id: number; at: string; task_id?: number; event: string; actor: string; detail: string }[];
+}
+
 // ---- Exploration graph (per task) ----
 export type ExploreKind = "task" | "begin" | "goal" | "intent" | "fact" | "finding" | "hint" | "digest";
 export type GoalState = "open" | "met" | "abandoned";

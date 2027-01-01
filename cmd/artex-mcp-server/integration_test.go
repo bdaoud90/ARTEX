@@ -22,6 +22,7 @@ import (
 
 func TestMain(m *testing.M) {
 	db.SuffixTestDatabase("mcpserver")
+	_ = os.Setenv("ARTEX_REQUIRE_ENGAGEMENT", "off") // covered by server/engagements_test.go
 	// Fixed test key via env so server.NewManager's InitSecrets never writes a
 	// keys/secret.key file into the package working directory.
 	if strings.TrimSpace(os.Getenv("ARTEX_SECRET_KEY")) == "" {

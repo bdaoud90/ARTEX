@@ -553,6 +553,13 @@ func (s *Server) controlTasksBatch(w http.ResponseWriter, r *http.Request) {
 			items = append(items, item)
 			continue
 		}
+		if req.Action == "resume" {
+			if err := guardTaskEngagement(r.Context(), s.m.pg, t.ID, "resume", s.approver(r)); err != nil {
+				item.Error = err.Error()
+				items = append(items, item)
+				continue
+			}
+		}
 		result, err := s.applyTaskControl(t, req.Action)
 		if err != nil {
 			item.Error = err.Error()

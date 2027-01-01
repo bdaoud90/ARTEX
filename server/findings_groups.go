@@ -166,7 +166,7 @@ func (s *Server) deepenFinding(w http.ResponseWriter, r *http.Request) {
 		if rollbackErr := t.Store.DiscardOpenIntent(intentID); rollbackErr != nil {
 			err = errors.Join(err, fmt.Errorf("discard follow-up intent %d: %w", intentID, rollbackErr))
 		}
-		writeErr(w, 500, err.Error())
+		writeErr(w, engagementErrStatus(err, 500), err.Error())
 		return
 	}
 	// The audit row committed atomically with the intent. Publish that exact row;

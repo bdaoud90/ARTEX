@@ -192,7 +192,7 @@ func taskSandboxRunInfo(pg *db.DB, dataDir, taskID string) agent.SandboxRunInfo 
 		if err := ctx.Err(); err != nil {
 			return nil, nil, err
 		}
-		fresh, err := taskSandboxRunInfoCheckedContext(ctx, pg, dataDir, taskID)
+		fresh, err := authorizedTaskSandboxRunInfo(ctx, pg, dataDir, taskID)
 		if err != nil {
 			return nil, nil, err
 		}
@@ -209,7 +209,7 @@ func taskSandboxRunInfo(pg *db.DB, dataDir, taskID string) agent.SandboxRunInfo 
 		if err := ctx.Err(); err != nil {
 			return nil, err
 		}
-		fresh, err := taskSandboxRunInfoCheckedContext(ctx, pg, dataDir, taskID)
+		fresh, err := authorizedTaskSandboxRunInfo(ctx, pg, dataDir, taskID)
 		if err != nil {
 			return nil, err
 		}

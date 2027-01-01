@@ -851,6 +851,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 							return actool.Errorf("read the block rules of the calling task: " + err.Error()), nil
 						}
 						for _, r := range block {
+							if r.ID < 0 {
+								continue // engagement exclusion: the child reads it from the record
+							}
 							blockRules = append(blockRules, db.TaskInterceptRuleInput{Enabled: r.Enabled, Action: r.Action, Kind: r.Kind, Pattern: r.Pattern, Note: r.Note})
 						}
 					}
@@ -860,6 +863,9 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 				if err := s.checkSpawnTaskPlaceholderDomain(ctx, callerID, a.Description, a.Goal); err != nil {
 					return actool.Errorf(err.Error()), nil
 				}
+			}
+			if err := s.guardNewTaskEngagement(ctx, companyIDs, callerID, "agent"); err != nil {
+				return actool.Errorf("task not created: " + err.Error()), nil
 			}
 			t, err := s.m.CreateTaskWithOptions(a.Description, a.Goal, db.TaskCreateOptions{
 				SourceTaskIDs:        sourceIDs,
@@ -876,6 +882,12 @@ func (s *Server) toolSpawnTask() actool.CoreTool {
 			})
 			if err != nil {
 				return actool.Errorf(err.Error()), nil
+			}
+			if childID, e := strconv.ParseInt(t.ID, 10, 64); e == nil && callerID > 0 {
+				// On failure the child has no client and launchTask keeps it paused.
+				if err := s.m.PG().InheritTaskEngagement(ctx, childID, callerID); err != nil {
+					log.Printf("[engagement] task %s: inherit from task %d: %v", t.ID, callerID, err)
+				}
 			}
 			if a.ParentRef != "" {
 				t.ParentRef = a.ParentRef

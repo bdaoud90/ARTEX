@@ -33,6 +33,18 @@ func (s *Server) launchTask(t *Task, seedText string, seedFirstIntent, skipGoals
 	if !s.engine.beginTaskOperation(t.ID) {
 		return
 	}
+	// Before the fingerprint, which already contacts the target.
+	if err := guardTaskEngagement(s.ctx, s.m.pg, t.ID, "start", "system"); err != nil {
+		s.engine.decInflight(t.ID)
+		log.Printf("[engagement] task %s not started: %v", t.ID, err)
+		if s.ctx.Err() != nil {
+			return // shutting down: the next start checks again
+		}
+		if _, err := s.applyTaskControlWithCause(t, "pause", agent.Causef("engagement_not_authorized", "The task is not authorized to run now", "%v", err)); err != nil {
+			log.Printf("[engagement] task %s: pause: %v", t.ID, err)
+		}
+		return
+	}
 	s.seed(t, seedText)
 	s.fingerprintTaskAsync(t, seedText)
 	if seedFirstIntent {
@@ -255,6 +267,9 @@ func (s *Server) admitTaskWhen(t *Task, mode string, requirePaused, blockTimeout
 	}
 	if mode != "bootstrap" {
 		mode = "resume"
+	}
+	if err := guardTaskEngagement(s.ctx, s.m.pg, t.ID, mode, "system"); err != nil {
+		return false, err
 	}
 	// Bind the initial probe to this execution. A pause, even followed
 	// by a quick resume, invalidates the old bootstrap decision.
@@ -749,6 +764,9 @@ func (s *Server) reconcileConcurrencyLocked(readiness *sandboxReadiness) []*Task
 			break
 		}
 		task := entry.task
+		if s.holdQueuedForEngagement(task) {
+			continue
+		}
 		lifecycle := task.lifecycleSnapshot()
 		// Keep FIFO order, but do not consume a concurrency slot for a task
 		// whose explicit chain/global provider is unavailable. It will be retried

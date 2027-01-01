@@ -1507,6 +1507,8 @@ func TestBrowserProxyTargetGateDBOpsHonorCancellationAndUnblockClose(t *testing.
 							cols: convCols,
 							rows: [][]driver.Value{{int64(9), "retester", "retest", nil, nil, now, now, true, false}},
 						}, nil
+					case strings.Contains(query, "engagement_task_companies"):
+						return &fakePolicySQLRows{}, nil // no engagement record, so no exclusions
 					case strings.Contains(query, "FROM task_scope ") && tc.grantDomain:
 						return &fakePolicySQLRows{
 							cols: []string{"kind", "domain", "net", "value", "company_id", "port"},

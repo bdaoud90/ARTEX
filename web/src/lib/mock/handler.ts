@@ -2341,6 +2341,12 @@ function route(m: string, path: string, seg: string[], q: URLSearchParams, b: Re
       scope_invalid: scopeResult.invalid,
     };
   }
+  if (seg[0] === "companies" && seg[2] === "engagements" && m === "GET") {
+    return structuredClone(D.companyEngagements);
+  }
+  if (seg[2] === "engagements" || seg[0] === "engagements") {
+    throw new ApiError("The demo does not change engagement records", 409);
+  }
   if (seg[0] === "companies" && seg[2] === "scope" && m === "POST") {
     const company = mockCompanies.find((item) => item.id === Number(seg[1]));
     if (!company) throw new Error("company not found");
