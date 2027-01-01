@@ -101,6 +101,7 @@ func reportStop(ctx context.Context, stopReason string) {
 	if sink, _ := ctx.Value(stopSinkContextKey{}).(func(string)); sink != nil {
 		sink(stopReason)
 	}
+	reportStopDetails(ctx, stopReason)
 }
 
 // Recorder wraps an llm.Provider and records every completion call.
@@ -316,7 +317,7 @@ func (r *Recorder) beginCall(ctx context.Context, req llm.CompletionRequest) (co
 		c.reqBody = r.serializeRequest(req)
 		ctx, c.capt = NewCapture(ctx)
 	}
-	return ctx, c
+	return withStopTail(ctx), c
 }
 
 func (c *recordedCall) finish(ctx context.Context, usage llm.Usage, stopReason, text, thinking string, err error) {

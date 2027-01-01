@@ -61,6 +61,7 @@ const (
 	StopTaskEnding = "the task was ending"
 	StopByPlanner  = "the planner stopped this intent"
 	StopNoModel    = "no model of the task could answer"
+	StopRefused    = "the model provider declined the request"
 )
 
 // FactSubtypeTargetFingerprint tags kind=fact nodes capturing the initial
