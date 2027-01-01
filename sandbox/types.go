@@ -29,8 +29,10 @@ const (
 	EnvAuditRoot     = "ARTEX_AUDIT_ROOT"
 	EnvKeysRoot      = "ARTEX_KEYS_ROOT"
 	EnvTaskNetPrefix = "ARTEX_TASK_NET_PREFIX"
-	EnvEgressNet     = "ARTEX_EGRESS_NET"
-	EnvRunnerBackend = "ARTEX_RUNNER_BACKEND"
+	// EnvSandboxInstance names this install when several share a Docker engine.
+	EnvSandboxInstance = "ARTEX_SANDBOX_INSTANCE"
+	EnvEgressNet       = "ARTEX_EGRESS_NET"
+	EnvRunnerBackend   = "ARTEX_RUNNER_BACKEND"
 	// EnvLandlockMode selects the worker filesystem policy: "enforce" (default,
 	// degrades with a warning where the kernel or runtime cannot enforce it),
 	// "required" (fails such an exec closed) or "off". See docs/SANDBOX.md.
@@ -141,6 +143,7 @@ const (
 	ComponentWorker = "worker"
 	ComponentProxy  = "egress-proxy"
 	ManagedByRunner = "artex-runner"
+	ProxyNamePrefix = "artex-egress-"
 
 	WorkerUID = 10001
 	WorkerGID = 10001
@@ -162,7 +165,7 @@ const (
 
 // ProxyName is the Docker container name of a task's egress proxy. The worker
 // reaches it by that name through HTTP_PROXY and ALL_PROXY.
-func ProxyName(taskID string) string { return "artex-egress-" + taskID }
+func ProxyName(taskID string) string { return ProxyNamePrefix + taskID }
 
 // Typed client / runner errors.
 var (

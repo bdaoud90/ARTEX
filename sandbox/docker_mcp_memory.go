@@ -155,7 +155,7 @@ func (b *DockerBackend) mcpMemoryFits(ctx context.Context, replace string, want 
 	pending := maps.Clone(b.mcpPending)
 	b.mu.Unlock()
 	now := time.Now()
-	filters, _ := json.Marshal(map[string][]string{"label": {LabelManagedBy + "=" + ManagedByRunner, LabelComponent + "=" + componentMCP}})
+	filters, _ := json.Marshal(map[string][]string{"label": {LabelManagedBy + "=" + b.managedBy(), LabelComponent + "=" + componentMCP}})
 	var list []struct {
 		ID     string
 		Labels map[string]string
@@ -167,7 +167,7 @@ func (b *DockerBackend) mcpMemoryFits(ctx context.Context, replace string, want 
 		return false, false, fmt.Errorf("cannot list MCP containers for memory budget")
 	}
 	managed := func(labels map[string]string) bool {
-		return labels[LabelManagedBy] == ManagedByRunner && labels[LabelComponent] == componentMCP
+		return labels[LabelManagedBy] == b.managedBy() && labels[LabelComponent] == componentMCP
 	}
 	left := (b.cfg.MCPMemoryBudgetMiB << 20) - want
 	for _, c := range list {
@@ -187,7 +187,7 @@ func (b *DockerBackend) mcpMemoryFits(ctx context.Context, replace string, want 
 		}
 		if len(pending) != 0 {
 			// The real limit supersedes the temporary reservation.
-			delete(pending, mcpContainerName(v.Config.Labels[LabelTask], v.Config.Labels[labelMCPName]))
+			delete(pending, b.mcpContainerName(v.Config.Labels[LabelTask], v.Config.Labels[labelMCPName]))
 		}
 		if c.ID == replace {
 			reuse = v.HostConfig.Memory == want

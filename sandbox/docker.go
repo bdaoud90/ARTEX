@@ -32,6 +32,11 @@ import (
 
 // DockerConfig configures the DockerBackend for artex-runner.
 type DockerConfig struct {
+	// Instance separates the containers and networks of several installs on one
+	// Docker engine (EnvSandboxInstance, checked with ValidateInstance). Empty
+	// keeps the shared owner label and names.
+	Instance string
+
 	// MCPMemoryBudgetMiB optionally caps all resident stdio MCP containers.
 	MCPMemoryBudgetMiB int64
 
@@ -458,6 +463,9 @@ func NewDockerBackend(cfg DockerConfig) *DockerBackend {
 	if cfg.TaskNetPrefix == "" {
 		cfg.TaskNetPrefix = DefaultTaskNetPrefix
 	}
+	if cfg.Instance != "" && cfg.TaskNetPrefix == DefaultTaskNetPrefix {
+		cfg.TaskNetPrefix += cfg.Instance + "-"
+	}
 	if cfg.EgressNet == "" {
 		cfg.EgressNet = DefaultEgressNet
 	}
@@ -656,7 +664,7 @@ func (b *DockerBackend) Recover(ctx context.Context) (int, error) {
 	b.inventoryReady = false
 	b.mu.Unlock()
 	filters, _ := json.Marshal(map[string][]string{
-		"label": {LabelManagedBy + "=" + ManagedByRunner},
+		"label": {LabelManagedBy + "=" + b.managedBy()},
 	})
 	resp, err := b.dockerDo(ctx, http.MethodGet, "/containers/json?all=true&filters="+url.QueryEscape(string(filters)), nil)
 	if err != nil {
@@ -678,7 +686,7 @@ func (b *DockerBackend) Recover(ctx context.Context) (int, error) {
 	var proxies []string
 	b.mu.Lock()
 	for _, c := range list {
-		if c.Labels[LabelManagedBy] != ManagedByRunner {
+		if c.Labels[LabelManagedBy] != b.managedBy() {
 			continue
 		}
 		tid := c.Labels[LabelTask]
@@ -758,7 +766,7 @@ func (b *DockerBackend) Recover(ctx context.Context) (int, error) {
 	defer b.mu.Unlock()
 	for _, network := range networks {
 		id := network.Labels[LabelTask]
-		if network.Labels[LabelManagedBy] == ManagedByRunner && ValidateTaskID(id) == nil &&
+		if network.Labels[LabelManagedBy] == b.managedBy() && ValidateTaskID(id) == nil &&
 			network.Name == b.cfg.TaskNetPrefix+id && network.ID != "" && b.tasks[id] == nil {
 			b.tasks[id] = &taskContainers{taskID: id, netName: network.ID}
 		}
@@ -808,7 +816,7 @@ func (b *DockerBackend) checkNetwork(ctx context.Context, name string, internal 
 	if err := json.NewDecoder(resp.Body).Decode(&existing); err != nil {
 		return existing, fmt.Errorf("inspect existing network %s: %w", name, err)
 	}
-	if taskID != "" && (existing.Labels[LabelManagedBy] != ManagedByRunner || existing.Labels[LabelTask] != taskID) {
+	if taskID != "" && (existing.Labels[LabelManagedBy] != b.managedBy() || existing.Labels[LabelTask] != taskID) {
 		endpoints := "attached endpoint count unknown"
 		if existing.Containers != nil {
 			endpoints = fmt.Sprintf("%d attached endpoint(s)", len(existing.Containers))
@@ -926,7 +934,7 @@ func (b *DockerBackend) ensureNetwork(ctx context.Context, name string, internal
 	} else if !errors.Is(err, ErrNotFound) {
 		return err
 	}
-	labels := map[string]string{LabelManagedBy: ManagedByRunner}
+	labels := map[string]string{LabelManagedBy: b.managedBy()}
 	if taskID != "" {
 		labels[LabelTask] = taskID
 	}
@@ -1369,7 +1377,7 @@ func (b *DockerBackend) reclaimNameHolder(ctx context.Context, name string, spec
 	if err := json.NewDecoder(resp.Body).Decode(&info); err != nil {
 		return "", fmt.Errorf("decode conflicting container %s: %w", name, err)
 	}
-	if info.Config.Labels[LabelManagedBy] != ManagedByRunner {
+	if info.Config.Labels[LabelManagedBy] != b.managedBy() {
 		return "", fmt.Errorf("%w (labels %v)", errForeignNameHolder, info.Config.Labels)
 	}
 	// A runner-managed holder for a different task or component belongs to
@@ -2168,7 +2176,7 @@ func (b *DockerBackend) ensureTaskStateCaptureAdmitted(ctx context.Context, tc *
 	netName := b.cfg.TaskNetPrefix + taskID
 	tc.netName = netName
 	proxyName := ProxyName(taskID)
-	workerName := "artex-worker-" + taskID
+	workerName := b.containerName("artex-worker-", taskID)
 	if capture != nil {
 		tc.capture = capture.on && b.cfg.CaptureUpstream != ""
 		tc.captureToken = capture.token
@@ -2302,7 +2310,7 @@ func (b *DockerBackend) ensureTaskStateCaptureAdmitted(ctx context.Context, tc *
 			"Labels": map[string]string{
 				LabelTask:                taskID,
 				LabelComponent:           ComponentWorker,
-				LabelManagedBy:           ManagedByRunner,
+				LabelManagedBy:           b.managedBy(),
 				LabelLandlock:            b.LandlockMode(),
 				LabelWorkerMemoryProfile: string(profile),
 			},
@@ -2388,7 +2396,7 @@ func (b *DockerBackend) ensureProxyLocked(ctx context.Context, tc *taskContainer
 	taskID := tc.taskID
 	netName := b.cfg.TaskNetPrefix + taskID
 	tc.netName = netName
-	proxyName := ProxyName(taskID)
+	proxyName := b.containerName(ProxyNamePrefix, taskID)
 	needCaptureNet := tc.capture || needPanelDial
 
 	// Prepare per-task workspace directory (owned by 10001:10001 when running as root)
@@ -2526,7 +2534,7 @@ func (b *DockerBackend) ensureProxyLocked(ctx context.Context, tc *taskContainer
 		"Labels": map[string]string{
 			LabelTask:      taskID,
 			LabelComponent: ComponentProxy,
-			LabelManagedBy: ManagedByRunner,
+			LabelManagedBy: b.managedBy(),
 		},
 		"HostConfig": map[string]any{
 			"ReadonlyRootfs": true,
@@ -2556,6 +2564,13 @@ func (b *DockerBackend) ensureProxyLocked(ctx context.Context, tc *taskContainer
 			}
 			hostCfg["Binds"] = append(hostCfg["Binds"].([]string), filepath.Join(b.resolveHostAuditRoot(ctx), resolverDirName, resolverFileName)+":/etc/resolv.conf:ro")
 		}
+	}
+	if b.cfg.Instance != "" {
+		// Workers and the panel know the proxy as ProxyName. The container has
+		// another name here, so give it that one on the task's own network.
+		proxySpec["NetworkingConfig"] = map[string]any{"EndpointsConfig": map[string]any{
+			netName: map[string]any{"Aliases": []string{ProxyName(taskID)}},
+		}}
 	}
 	pid, err := b.createContainer(ctx, proxyName, proxySpec)
 	if err != nil {

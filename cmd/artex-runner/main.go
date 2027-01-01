@@ -229,6 +229,13 @@ func buildBackend() (sandbox.Backend, error) {
 		if len(adbEndpoints) > 0 && adbSerial == "" {
 			log.Printf("[runner] %s is not set; ADB protocol traffic on configured endpoints will be refused", sandbox.EnvADBSerial)
 		}
+		instance := strings.TrimSpace(os.Getenv(sandbox.EnvSandboxInstance))
+		if err := sandbox.ValidateInstance(instance); err != nil {
+			return nil, err
+		}
+		if instance != "" {
+			log.Printf("[runner] sandbox instance %q", instance)
+		}
 		observeDockerMemory := envBool(sandbox.EnvDockerMemoryObserve)
 		if observeDockerMemory {
 			log.Print("[runner] Docker memory observation enabled")
@@ -249,6 +256,7 @@ func buildBackend() (sandbox.Backend, error) {
 		}
 		log.Printf("[runner] backend=docker socket=%s adb_endpoints=%d adb_serial=%t upstream_proxy=%t worker_memory_mib=%d heavy_memory_mib=%d", sock, len(adbEndpoints), adbSerial != "", upstreamProxy != "", standardWorkerMiB, heavyWorkerMiB)
 		return sandbox.NewDockerBackend(sandbox.DockerConfig{
+			Instance:             instance,
 			Landlock:             landlockMode,
 			SocketPath:           sock,
 			MCPProfiles:          profiles,
