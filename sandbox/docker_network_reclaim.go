@@ -42,7 +42,7 @@ func (b *DockerBackend) reclaimTaskNetworks(ctx context.Context) (int, error) {
 	}
 
 	filters, _ := json.Marshal(map[string][]string{
-		"label": {LabelManagedBy + "=" + ManagedByRunner, LabelTask},
+		"label": {LabelManagedBy + "=" + b.managedBy(), LabelTask},
 	})
 	var networks []struct {
 		ID     string `json:"Id"`
@@ -65,7 +65,7 @@ func (b *DockerBackend) reclaimTaskNetworks(ctx context.Context) (int, error) {
 	for _, n := range networks {
 		// Do not rely on the engine's filter for what may be deleted.
 		taskID := n.Labels[LabelTask]
-		if n.ID == "" || n.Labels[LabelManagedBy] != ManagedByRunner || n.Name != b.cfg.TaskNetPrefix+taskID ||
+		if n.ID == "" || n.Labels[LabelManagedBy] != b.managedBy() || n.Name != b.cfg.TaskNetPrefix+taskID ||
 			networkInUse(containers, n.ID, n.Name) {
 			continue
 		}

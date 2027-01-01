@@ -1,0 +1,12 @@
+/* Themes other than OleaObscura use their own main color. :where keeps the
+   specificity at zero, so the OleaObscura preset always wins. */
+:where(:root) {
+  --brand-action: var(--primary);
+  --brand-action-foreground: var(--primary-foreground);
+}
+html[data-font="manrope"] body {
+  --font-sans: var(--font-manrope);
+}
+html[data-font="plexMono"] body {
+  --font-sans: var(--font-plex-mono);
+}

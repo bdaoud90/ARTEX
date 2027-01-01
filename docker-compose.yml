@@ -7,6 +7,11 @@ x-logging: &default-logging
     max-size: "10m"
     max-file: "3"
 
+# This build runs beside an original ARTEX install on the same Docker engine:
+# project name (and so containers and volumes), image names, network names, host
+# ports and sandbox names all differ. See MODIFICATIONS.md.
+name: oleaobscura
+
 services:
   postgres:
     image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
@@ -54,7 +59,7 @@ services:
         ARTEX_REVISION: ${ARTEX_REVISION:-}
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    image: artex:local
+    image: oleaobscura:local
     # Agent processes run as an unprivileged executor (-exec-uid): no setuid program
     # or file capability may raise them back to root.
     security_opt:
@@ -221,8 +226,8 @@ services:
       ARTEX_RUNNER_URL: ${ARTEX_RUNNER_URL:-http://artex-runner:8789}
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
     ports:
-      - "${ARTEX_BIND_ADDR:-127.0.0.1}:8787:8787"
-      - "127.0.0.1:8788:8788"
+      - "${ARTEX_BIND_ADDR:-127.0.0.1}:${ARTEX_PANEL_PORT:-8797}:8787"
+      - "127.0.0.1:${ARTEX_PROXY_PORT:-8798}:8788"
     volumes:
       # Bind the runtime data directory (traffic index, task files, transcripts, etc.) to data/ in the project root,
       # so it is easy to inspect/back up on the host and survives container rebuilds.
@@ -240,7 +245,7 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.runner
-    image: artex-runner:local
+    image: oleaobscura-runner:local
     # The runner dials the engine socket (it is the one service that holds it)
     # and chowns each task's workspace and audit directories to the worker
     # (sandbox/docker.go), so it keeps CHOWN only, as the Helm runner does,
@@ -275,8 +280,11 @@ services:
     environment:
       DOCKER_SOCK: /var/run/docker.sock
       ARTEX_RUNNER_TOKEN: ${ARTEX_RUNNER_TOKEN:?Please set ARTEX_RUNNER_TOKEN in .env}
-      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-artex-worker:local}
-      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-artex-egress-proxy:local}
+      # Own owner label and container names, so that an original ARTEX install on
+      # this engine and this one never adopt or delete each other's sandboxes.
+      ARTEX_SANDBOX_INSTANCE: ${ARTEX_SANDBOX_INSTANCE:-oleaobscura}
+      ARTEX_WORKER_IMAGE: ${ARTEX_WORKER_IMAGE:-oleaobscura-worker:local}
+      ARTEX_EGRESS_PROXY_IMAGE: ${ARTEX_EGRESS_PROXY_IMAGE:-oleaobscura-egress-proxy:local}
       # Extra operator bind mounts added to every worker (HOST:/mnt/extra/<subpath>[:ro], read-only, strictly under /mnt/extra outside /workspace); see .env.example.
       ARTEX_WORKER_EXTRA_BINDS: ${ARTEX_WORKER_EXTRA_BINDS:-}
       # Allowlist of host roots (comma-separated absolute paths) extra-bind sources
@@ -299,7 +307,7 @@ services:
       ARTEX_LANDLOCK: ${ARTEX_LANDLOCK:-enforce}
       # Read-only Docker memory observation for /v1/health (default off).
       ARTEX_DOCKER_MEMORY_OBSERVE: ${ARTEX_DOCKER_MEMORY_OBSERVE:-false}
-      ARTEX_EGRESS_NET: ${ARTEX_EGRESS_NET:-egress-net}
+      ARTEX_EGRESS_NET: ${ARTEX_EGRESS_NET:-oleaobscura-egress-net}
       ARTEX_TASK_DNS: ${ARTEX_TASK_DNS:-}
       ARTEX_TASK_EXTRA_HOSTS: ${ARTEX_TASK_EXTRA_HOSTS:-}
       ARTEX_EGRESS_UPSTREAM_PROXY: ${ARTEX_EGRESS_UPSTREAM_PROXY:-}
@@ -318,7 +326,7 @@ services:
       # to keep worker traffic out of the recording (the proxy then dials
       # targets directly).
       ARTEX_CAPTURE_UPSTREAM: ${ARTEX_CAPTURE_UPSTREAM-artex:8788}
-      ARTEX_CAPTURE_NET: ${ARTEX_CAPTURE_NET:-capture-net}
+      ARTEX_CAPTURE_NET: ${ARTEX_CAPTURE_NET:-oleaobscura-capture-net}
     healthcheck:
       test: ["CMD-SHELL", "curl -fsS -H \"Authorization: Bearer $$ARTEX_RUNNER_TOKEN\" http://127.0.0.1:8789/v1/health"]
       interval: 5s
@@ -331,24 +339,24 @@ services:
     build:
       context: .
       dockerfile: Dockerfile.worker
-    image: artex-worker:local
+    image: oleaobscura-worker:local
     profiles: ["build-only"]
 
   artex-egress-proxy:
     build:
       context: .
       dockerfile: Dockerfile.egress-proxy
-    image: artex-egress-proxy:local
+    image: oleaobscura-egress-proxy:local
     profiles: ["build-only"]
 
 networks:
   runner-net:
     internal: true
   egress-net:
-    name: ${ARTEX_EGRESS_NET:-egress-net}
+    name: ${ARTEX_EGRESS_NET:-oleaobscura-egress-net}
     driver: bridge
   capture-net:
-    name: ${ARTEX_CAPTURE_NET:-capture-net}
+    name: ${ARTEX_CAPTURE_NET:-oleaobscura-capture-net}
     driver: bridge
     internal: true
 

@@ -261,7 +261,7 @@ func (b *DockerBackend) ensureMCP(ctx context.Context, tc *taskContainers, name 
 			return "", err
 		}
 	}
-	labels := map[string]string{LabelManagedBy: ManagedByRunner, LabelTask: tc.taskID, LabelComponent: componentMCP, labelMCPName: name, labelMCPConfig: fingerprint}
+	labels := map[string]string{LabelManagedBy: b.managedBy(), LabelTask: tc.taskID, LabelComponent: componentMCP, labelMCPName: name, labelMCPConfig: fingerprint}
 	reuse := true
 	if b.cfg.MCPMemoryBudgetMiB > 0 {
 		id := m.id
@@ -318,7 +318,7 @@ func (b *DockerBackend) ensureMCP(ctx context.Context, tc *taskContainers, name 
 		env = append(env, adbClientEnv(b.cfg.ADBAllowEndpoints[0], socksURL, b.cfg.ADBSerial)...)
 	}
 	// The bridge applies only the administrator's explicit process environment.
-	containerName := mcpContainerName(tc.taskID, name)
+	containerName := b.mcpContainerName(tc.taskID, name)
 	if err := ctx.Err(); err != nil {
 		return "", err
 	}
@@ -396,7 +396,7 @@ func (b *DockerBackend) removeMCP(ctx context.Context, m *mcpContainer, id strin
 // Recover only an ID for removal. Matching labels do not verify the
 // runtime settings needed to adopt the session. Caller holds cleanupMu.
 func (b *DockerBackend) resolvePendingMCP(ctx context.Context, taskID, name string, m *mcpContainer) error {
-	key := mcpContainerName(taskID, name)
+	key := b.mcpContainerName(taskID, name)
 	b.mu.Lock()
 	pending, ok := b.mcpPending[key]
 	b.mu.Unlock()
@@ -420,7 +420,7 @@ func (b *DockerBackend) resolvePendingMCP(ctx context.Context, taskID, name stri
 		if len(info.ID) != 64 || !isValidHexToken(info.ID) || labels == nil {
 			return errors.New("cannot verify pending MCP container ownership")
 		}
-		if labels[LabelManagedBy] == ManagedByRunner && labels[LabelTask] == taskID &&
+		if labels[LabelManagedBy] == b.managedBy() && labels[LabelTask] == taskID &&
 			labels[LabelComponent] == componentMCP && labels[labelMCPName] == name {
 			m.id, m.fingerprint = info.ID, ""
 		}

@@ -185,7 +185,7 @@ func (b *DockerBackend) memoryGET(ctx context.Context, path string) (io.ReadClos
 
 func (b *DockerBackend) collectDockerMemoryInventory(ctx context.Context, snap *DockerMemorySnapshot) {
 	filters, _ := json.Marshal(map[string][]string{
-		"label": {LabelManagedBy + "=" + ManagedByRunner},
+		"label": {LabelManagedBy + "=" + b.managedBy()},
 	})
 	body, err := b.memoryGET(ctx, "/containers/json?all=true&filters="+url.QueryEscape(string(filters)))
 	if err != nil {
@@ -213,7 +213,7 @@ func (b *DockerBackend) collectDockerMemoryInventory(ctx context.Context, snap *
 			continue
 		}
 		owner := listed.Labels[LabelManagedBy]
-		if owner != "" && owner != ManagedByRunner {
+		if owner != "" && owner != b.managedBy() {
 			continue
 		}
 		if owner == "" || len(listed.ID) != 64 || !isValidHexToken(listed.ID) {
@@ -264,7 +264,7 @@ func (b *DockerBackend) inspectMemoryComponent(ctx context.Context, id string, s
 		snap.recordUnknown("container identity mismatch")
 		return
 	}
-	if info.Config.Labels[LabelManagedBy] != ManagedByRunner {
+	if info.Config.Labels[LabelManagedBy] != b.managedBy() {
 		snap.recordUnknown("container ownership changed during inspection")
 		return
 	}
